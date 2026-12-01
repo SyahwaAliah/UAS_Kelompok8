@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -18,18 +17,13 @@ import 'package:test/widgets/skriva_dashboard_ui.dart';
 class RevisiDatabasePage extends StatefulWidget {
   final int? fokusRevisiId;
 
-  const RevisiDatabasePage({
-    super.key,
-    this.fokusRevisiId,
-  });
+  const RevisiDatabasePage({super.key, this.fokusRevisiId});
 
   @override
-  State<RevisiDatabasePage> createState() =>
-      _RevisiDatabasePageState();
+  State<RevisiDatabasePage> createState() => _RevisiDatabasePageState();
 }
 
-class _RevisiDatabasePageState
-    extends State<RevisiDatabasePage> {
+class _RevisiDatabasePageState extends State<RevisiDatabasePage> {
   static const blue = SkrivaDashColors.blue;
   static const dark = SkrivaDashColors.dark;
   static const lime = SkrivaDashColors.lime;
@@ -91,15 +85,12 @@ class _RevisiDatabasePageState
       final rows = await service.semua();
 
       final daftarMahasiswa = isDosen
-          ? await AuthDatabase.instance.mahasiswaBimbingan(
-              user['id'] as int,
-            )
+          ? await AuthDatabase.instance.mahasiswaBimbingan(user['id'] as int)
           : <Map<String, Object?>>[];
 
       final db = await database;
 
-      final hasilLampiran =
-          <int, List<Map<String, Object?>>>{};
+      final hasilLampiran = <int, List<Map<String, Object?>>>{};
 
       for (final item in rows) {
         final revisionId = item['id'] as int;
@@ -107,10 +98,7 @@ class _RevisiDatabasePageState
         hasilLampiran[revisionId] = await db.query(
           'skriva_lampiran_revisi',
           where: 'revisi_id = ? AND mahasiswa_id = ?',
-          whereArgs: [
-            revisionId,
-            item['mahasiswa_id'],
-          ],
+          whereArgs: [revisionId, item['mahasiswa_id']],
           orderBy: 'dibuat_pada DESC, id DESC',
         );
       }
@@ -145,9 +133,7 @@ class _RevisiDatabasePageState
     );
   }
 
-  Future<void> aksi(
-    Future<void> Function() callback,
-  ) async {
+  Future<void> aksi(Future<void> Function() callback) async {
     if (proses) return;
 
     setState(() => proses = true);
@@ -164,6 +150,38 @@ class _RevisiDatabasePageState
     }
   }
 
+  Future<String> ambilJudulSkripsi(int akunId) async {
+    try {
+      final db = await DatabaseHelper.instance.database;
+
+      final akun = await db.query(
+        'skriva_akun',
+        columns: ['nomor_induk'],
+        where: 'id = ?',
+        whereArgs: [akunId],
+        limit: 1,
+      );
+
+      if (akun.isEmpty) return '';
+
+      final nim = akun.first['nomor_induk']?.toString() ?? '';
+      if (nim.isEmpty) return '';
+
+      final rows = await db.query(
+        'mahasiswa',
+        columns: ['judul_skripsi'],
+        where: 'nim = ?',
+        whereArgs: [nim],
+        limit: 1,
+      );
+
+      if (rows.isEmpty) return '';
+      return rows.first['judul_skripsi']?.toString() ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   // =====================================================
   // CREATE REVISION - DOSEN
   // =====================================================
@@ -176,7 +194,9 @@ class _RevisiDatabasePageState
 
     int mahasiswaId = mahasiswa.first['id'] as int;
 
-    final judul = TextEditingController();
+    final judul = TextEditingController(
+      text: await ambilJudulSkripsi(mahasiswaId),
+    );
     final instruksi = TextEditingController();
 
     DateTime? deadline;
@@ -197,9 +217,7 @@ class _RevisiDatabasePageState
                 DropdownButtonFormField<int>(
                   initialValue: mahasiswaId,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Mahasiswa',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Mahasiswa'),
                   items: mahasiswa.map((item) {
                     return DropdownMenuItem<int>(
                       value: item['id'] as int,
@@ -209,9 +227,11 @@ class _RevisiDatabasePageState
                       ),
                     );
                   }).toList(),
-                  onChanged: (value) {
+                  onChanged: (value) async {
                     if (value != null) {
                       update(() => mahasiswaId = value);
+
+                      judul.text = await ambilJudulSkripsi(value);
                     }
                   },
                 ),
@@ -220,9 +240,7 @@ class _RevisiDatabasePageState
 
                 TextField(
                   controller: judul,
-                  decoration: const InputDecoration(
-                    labelText: 'Judul Revisi',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Judul Revisi'),
                 ),
 
                 const SizedBox(height: 13),
@@ -249,9 +267,7 @@ class _RevisiDatabasePageState
                       context: ctx,
                       initialDate: DateTime.now(),
                       firstDate: DateTime.now(),
-                      lastDate: DateTime.now().add(
-                        const Duration(days: 730),
-                      ),
+                      lastDate: DateTime.now().add(const Duration(days: 730)),
                     );
 
                     if (tanggal != null) {
@@ -279,9 +295,6 @@ class _RevisiDatabasePageState
     final title = judul.text.trim();
     final note = instruksi.text.trim();
 
-    judul.dispose();
-    instruksi.dispose();
-
     if (yes != true) return;
 
     await aksi(() async {
@@ -300,9 +313,7 @@ class _RevisiDatabasePageState
   // UPLOAD ATTACHMENT - MAHASISWA
   // =====================================================
 
-  Future<void> uploadLampiran(
-    Map<String, Object?> item,
-  ) async {
+  Future<void> uploadLampiran(Map<String, Object?> item) async {
     if (dosen || proses) return;
 
     final revisionId = item['id'] as int;
@@ -314,8 +325,7 @@ class _RevisiDatabasePageState
       return;
     }
 
-    if (status != 'Dalam Pengerjaan' &&
-        status != 'Perlu Perbaikan') {
+    if (status != 'Dalam Pengerjaan' && status != 'Perlu Perbaikan') {
       pesan(
         'Mulai kerjakan revisi terlebih dahulu '
         'sebelum mengunggah lampiran.',
@@ -325,11 +335,7 @@ class _RevisiDatabasePageState
 
     final dipilih = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const [
-        'pdf',
-        'doc',
-        'docx',
-      ],
+      allowedExtensions: const ['pdf', 'doc', 'docx'],
       allowMultiple: false,
     );
 
@@ -358,9 +364,7 @@ class _RevisiDatabasePageState
       );
 
       if (rows.isEmpty) {
-        throw StateError(
-          'Revisi tidak ditemukan atau status sudah berubah.',
-        );
+        throw StateError('Revisi tidak ditemukan atau status sudah berubah.');
       }
 
       final source = File(sourcePath);
@@ -397,17 +401,14 @@ class _RevisiDatabasePageState
       await source.copy(target.path);
 
       try {
-        await db.insert(
-          'skriva_lampiran_revisi',
-          {
-            'revisi_id': revisionId,
-            'mahasiswa_id': mahasiswaId,
-            'nama_file': picked.name,
-            'lokasi_file': target.path,
-            'ukuran_file': size,
-            'dibuat_pada': DateTime.now().toIso8601String(),
-          },
-        );
+        await db.insert('skriva_lampiran_revisi', {
+          'revisi_id': revisionId,
+          'mahasiswa_id': mahasiswaId,
+          'nama_file': picked.name,
+          'lokasi_file': target.path,
+          'ukuran_file': size,
+          'dibuat_pada': DateTime.now().toIso8601String(),
+        });
       } catch (_) {
         if (await target.exists()) {
           await target.delete();
@@ -449,8 +450,7 @@ class _RevisiDatabasePageState
 
     final status = item['status']?.toString() ?? '';
 
-    if (status != 'Dalam Pengerjaan' &&
-        status != 'Perlu Perbaikan') {
+    if (status != 'Dalam Pengerjaan' && status != 'Perlu Perbaikan') {
       pesan('Lampiran tidak bisa dihapus setelah dikirim.');
       return;
     }
@@ -459,9 +459,7 @@ class _RevisiDatabasePageState
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Hapus Lampiran?'),
-        content: Text(
-          file['nama_file']?.toString() ?? '',
-        ),
+        content: Text(file['nama_file']?.toString() ?? ''),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -495,12 +493,7 @@ class _RevisiDatabasePageState
           )
         LIMIT 1
         ''',
-        [
-          file['id'],
-          item['id'],
-          akunId,
-          akunId,
-        ],
+        [file['id'], item['id'], akunId, akunId],
       );
 
       if (rows.isEmpty) {
@@ -516,9 +509,9 @@ class _RevisiDatabasePageState
       final lokasi = rows.first['lokasi_file'].toString();
       final root = await getDatabasesPath();
 
-      final base = Directory(
-        '$root/skriva_lampiran/$akunId/${item['id']}',
-      ).absolute.path;
+      final base = Directory('$root/skriva_lampiran/$akunId/${item['id']}')
+          .absolute
+          .path;
 
       final target = File(lokasi).absolute.path;
 
@@ -538,24 +531,21 @@ class _RevisiDatabasePageState
   // SEND REVISION RESULT
   // =====================================================
 
-  Future<void> kirimHasil(
-    Map<String, Object?> item,
-  ) async {
-    final controller = TextEditingController(
-      text: item['tanggapan_mahasiswa']?.toString() ?? '',
-    );
+  Future<void> kirimHasil(dynamic item) async {
+    final awal = item['tanggapan_mahasiswa']?.toString() ?? '';
+    String teks = awal;
 
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: SkrivaDashColors.background,
         title: const Text('Kirim Hasil Revisi'),
-        content: TextField(
-          controller: controller,
+        content: TextFormField(
+          initialValue: awal,
           maxLines: 5,
+          onChanged: (v) => teks = v,
           decoration: const InputDecoration(
-            hintText:
-                'Jelaskan apa yang sudah kamu perbaiki...',
+            hintText: 'Jelaskan apa yang sudah kamu perbaiki...',
           ),
         ),
         actions: [
@@ -571,16 +561,12 @@ class _RevisiDatabasePageState
       ),
     );
 
-    final tanggapan = controller.text.trim();
-    controller.dispose();
-
     if (yes != true) return;
 
+    final tanggapan = teks.trim();
+
     await aksi(() async {
-      await service.kirimHasil(
-        item['id'] as int,
-        tanggapan,
-      );
+      await service.kirimHasil(item['id'] as int, tanggapan);
 
       pesan('Hasil revisi berhasil dikirim.');
     });
@@ -590,21 +576,14 @@ class _RevisiDatabasePageState
   // REVIEW - DOSEN
   // =====================================================
 
-  Future<void> review(
-    Map<String, Object?> item,
-    bool disetujui,
-  ) async {
+  Future<void> review(Map<String, Object?> item, bool disetujui) async {
     final controller = TextEditingController();
 
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: SkrivaDashColors.background,
-        title: Text(
-          disetujui
-              ? 'Setujui Revisi?'
-              : 'Minta Perbaikan?',
-        ),
+        title: Text(disetujui ? 'Setujui Revisi?' : 'Minta Perbaikan?'),
         content: TextField(
           controller: controller,
           maxLines: 4,
@@ -628,7 +607,6 @@ class _RevisiDatabasePageState
     );
 
     final feedback = controller.text.trim();
-    controller.dispose();
 
     if (yes != true) return;
 
@@ -664,10 +642,7 @@ class _RevisiDatabasePageState
 
   Widget statusBadge(String status) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 11,
-        vertical: 7,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
       decoration: BoxDecoration(
         color: warnaStatus(status),
         borderRadius: BorderRadius.circular(11),
@@ -687,19 +662,15 @@ class _RevisiDatabasePageState
   // ATTACHMENT CARD
   // =====================================================
 
-  Widget kartuLampiran(
-    Map<String, Object?> item,
-  ) {
+  Widget kartuLampiran(Map<String, Object?> item) {
     final revisionId = item['id'] as int;
 
-    final files = lampiran[revisionId] ??
-        <Map<String, Object?>>[];
+    final files = lampiran[revisionId] ?? <Map<String, Object?>>[];
 
     final status = item['status']?.toString() ?? '';
 
-    final bolehUpload = !dosen &&
-        (status == 'Dalam Pengerjaan' ||
-            status == 'Perlu Perbaikan');
+    final bolehUpload =
+        !dosen && (status == 'Dalam Pengerjaan' || status == 'Perlu Perbaikan');
 
     return Container(
       width: double.infinity,
@@ -707,20 +678,14 @@ class _RevisiDatabasePageState
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.86),
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(
-          color: const Color(0xFFDDE8F2),
-        ),
+        border: Border.all(color: const Color(0xFFDDE8F2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.attach_file_rounded,
-                color: blue,
-                size: 19,
-              ),
+              const Icon(Icons.attach_file_rounded, color: blue, size: 19),
 
               const SizedBox(width: 6),
 
@@ -737,13 +702,8 @@ class _RevisiDatabasePageState
 
               if (bolehUpload)
                 TextButton.icon(
-                  onPressed: proses
-                      ? null
-                      : () => uploadLampiran(item),
-                  icon: const Icon(
-                    Icons.add_rounded,
-                    size: 17,
-                  ),
+                  onPressed: proses ? null : () => uploadLampiran(item),
+                  icon: const Icon(Icons.add_rounded, size: 17),
                   label: const Text('Upload'),
                 ),
             ],
@@ -754,10 +714,7 @@ class _RevisiDatabasePageState
               padding: EdgeInsets.symmetric(vertical: 10),
               child: Text(
                 'Belum ada dokumen terlampir.',
-                style: TextStyle(
-                  color: SkrivaDashColors.muted,
-                  fontSize: 11,
-                ),
+                style: TextStyle(color: SkrivaDashColors.muted, fontSize: 11),
               ),
             ),
 
@@ -778,10 +735,7 @@ class _RevisiDatabasePageState
                       color: SkrivaDashColors.softBlue,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
-                      Icons.description_rounded,
-                      color: blue,
-                    ),
+                    child: const Icon(Icons.description_rounded, color: blue),
                   ),
 
                   const SizedBox(width: 10),
@@ -790,8 +744,7 @@ class _RevisiDatabasePageState
                     child: InkWell(
                       onTap: () => bukaLampiran(item, file),
                       child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             file['nama_file']?.toString() ?? '',
@@ -807,9 +760,7 @@ class _RevisiDatabasePageState
                           const SizedBox(height: 5),
 
                           Text(
-                            formatUkuran(
-                              file['ukuran_file'] as int? ?? 0,
-                            ),
+                            formatUkuran(file['ukuran_file'] as int? ?? 0),
                             style: const TextStyle(
                               color: SkrivaDashColors.muted,
                               fontSize: 10,
@@ -823,10 +774,7 @@ class _RevisiDatabasePageState
                   IconButton(
                     tooltip: 'Buka File',
                     onPressed: () => bukaLampiran(item, file),
-                    icon: const Icon(
-                      Icons.open_in_new_rounded,
-                      color: blue,
-                    ),
+                    icon: const Icon(Icons.open_in_new_rounded, color: blue),
                   ),
 
                   if (bolehUpload)
@@ -864,11 +812,7 @@ class _RevisiDatabasePageState
   // ACTION BUTTON
   // =====================================================
 
-  Widget tombol(
-    String label,
-    VoidCallback onTap, {
-    bool outlined = false,
-  }) {
+  Widget tombol(String label, VoidCallback onTap, {bool outlined = false}) {
     return SizedBox(
       width: double.infinity,
       child: outlined
@@ -896,24 +840,18 @@ class _RevisiDatabasePageState
   // REVISION CARD
   // =====================================================
 
-  Widget kartuRevisi(
-    Map<String, Object?> item,
-  ) {
+  Widget kartuRevisi(Map<String, Object?> item) {
     final status = item['status']?.toString() ?? '';
     final revisionId = item['id'] as int;
 
-    final hasil =
-        item['tanggapan_mahasiswa']?.toString() ?? '';
+    final hasil = item['tanggapan_mahasiswa']?.toString() ?? '';
 
-    final feedback =
-        item['umpan_balik_dosen']?.toString() ?? '';
+    final feedback = item['umpan_balik_dosen']?.toString() ?? '';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 13),
       child: SkrivaGlassCard(
-        tint: widget.fokusRevisiId == revisionId
-            ? lime
-            : warnaStatus(status),
+        tint: widget.fokusRevisiId == revisionId ? lime : warnaStatus(status),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -926,10 +864,7 @@ class _RevisiDatabasePageState
                     color: warnaStatus(status),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Icon(
-                    Icons.edit_note_rounded,
-                    color: blue,
-                  ),
+                  child: const Icon(Icons.edit_note_rounded, color: blue),
                 ),
 
                 const SizedBox(width: 12),
@@ -1006,8 +941,7 @@ class _RevisiDatabasePageState
                 width: double.infinity,
                 padding: const EdgeInsets.all(13),
                 decoration: BoxDecoration(
-                  color: SkrivaDashColors.softBlue
-                      .withValues(alpha: 0.55),
+                  color: SkrivaDashColors.softBlue.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(15),
                 ),
                 child: Column(
@@ -1081,26 +1015,17 @@ class _RevisiDatabasePageState
             const SizedBox(height: 15),
 
             if (!dosen &&
-                (status == 'Belum Dikerjakan' ||
-                    status == 'Perlu Perbaikan'))
+                (status == 'Belum Dikerjakan' || status == 'Perlu Perbaikan'))
               tombol(
                 'Mulai Kerjakan',
-                () => aksi(
-                  () => service.mulai(revisionId),
-                ),
+                () => aksi(() => service.mulai(revisionId)),
               ),
 
             if (!dosen && status == 'Dalam Pengerjaan')
-              tombol(
-                'Kirim Hasil Revisi',
-                () => kirimHasil(item),
-              ),
+              tombol('Kirim Hasil Revisi', () => kirimHasil(item)),
 
             if (dosen && status == 'Menunggu Review') ...[
-              tombol(
-                'Setujui Revisi',
-                () => review(item, true),
-              ),
+              tombol('Setujui Revisi', () => review(item, true)),
 
               const SizedBox(height: 9),
 
@@ -1141,15 +1066,10 @@ class _RevisiDatabasePageState
         foregroundColor: dark,
         title: Text(
           dosen ? 'Kelola Revisi' : 'Revisi Skripsi',
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
-          IconButton(
-            onPressed: muat,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
+          IconButton(onPressed: muat, icon: const Icon(Icons.refresh_rounded)),
         ],
       ),
 
@@ -1164,19 +1084,12 @@ class _RevisiDatabasePageState
           : null,
 
       body: loading
-          ? const Center(
-              child: CircularProgressIndicator(color: blue),
-            )
+          ? const Center(child: CircularProgressIndicator(color: blue))
           : RefreshIndicator(
               color: blue,
               onRefresh: muat,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  18,
-                  16,
-                  18,
-                  100,
-                ),
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 100),
                 children: [
                   SkrivaDashboardHero(
                     eyebrow: dosen
@@ -1194,11 +1107,8 @@ class _RevisiDatabasePageState
                   const SizedBox(height: 24),
 
                   SkrivaSectionTitle(
-                    title: dosen
-                        ? 'Student Revisions'
-                        : 'My Revisions',
-                    subtitle:
-                        '${daftar.length} revisi tercatat',
+                    title: dosen ? 'Student Revisions' : 'My Revisions',
+                    subtitle: '${daftar.length} revisi tercatat',
                   ),
 
                   const SizedBox(height: 14),
@@ -1206,9 +1116,7 @@ class _RevisiDatabasePageState
                   if (daftar.isEmpty)
                     const SkrivaGlassCard(
                       tint: lime,
-                      child: Text(
-                        'Belum ada revisi.',
-                      ),
+                      child: Text('Belum ada revisi.'),
                     ),
 
                   ...daftar.map(kartuRevisi),
